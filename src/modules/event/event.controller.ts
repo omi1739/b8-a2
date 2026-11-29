@@ -34,13 +34,13 @@ const createEvent = async (req: Request, res: Response) => {
             return res.status(201).json({
                 success : true,
                 message : 'Event created successfully',
-                data : result
+                data : result,
             })
 
 
 
     } catch (error : any) {
-
+      console.error(error);
         return res.status(500).json({
             success : false,
             message : 'Internal server error',
