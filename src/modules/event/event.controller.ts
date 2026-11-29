@@ -48,6 +48,36 @@ const createEvent = async (req: Request, res: Response) => {
     }
 }
 
+const getAllEvents = async (req: Request, res : Response) => {
+
+    try {
+        
+        const search = req.query.search;
+
+        if(search !== undefined && typeof search !== "string"){
+            return res.status(400).json({
+                success : false,
+                message : 'Invalid search parameter',
+            })
+        }
+
+        const result = await eventService.getAllEventsFromDB(search);
+        return res.status(200).json({
+            success : true,
+            message : 'Events retrieved successfully',
+            data : result,
+        })
+    } catch (error : any) {
+        console.error(error);
+        return res.status(500).json({
+            success : false,
+            message : 'Internal server error',
+        })
+    }
+}
+
 export const eventController = {
     createEvent,
+    getAllEvents,
+
 }
