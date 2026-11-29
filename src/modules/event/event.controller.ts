@@ -1,0 +1,53 @@
+import { Request, Response } from "express";
+import { eventService } from "./event.service";
+
+const createEvent = async (req: Request, res: Response) => {
+
+    try {
+
+        const { title, description, category, date, location, total_seats, price } = req.body;
+
+        if (!title || !description || !category || !date || 
+            !location || total_seats === undefined || price === undefined){
+                return res.status(400).json({
+                    success : false,
+                    message : 'All event fields are required',
+                })
+            }
+
+            if(!Number.isInteger(total_seats) || total_seats <= 0 || typeof price != 'number' 
+            || price < 0 || !Number.isFinite(price) || Number.isNaN(Date.parse(date))){
+                
+                return res.status(400).json({
+                    success : false,
+                    message : 'Invalid event information',
+
+                })
+            }
+
+
+            const result = await eventService.createEventIntoDB(
+                req.body,
+                req.user!.id
+            )
+
+            return res.status(201).json({
+                success : true,
+                message : 'Event created successfully',
+                data : result
+            })
+
+
+
+    } catch (error : any) {
+
+        return res.status(500).json({
+            success : false,
+            message : 'Internal server error',
+        })
+    }
+}
+
+export const eventController = {
+    createEvent,
+}
