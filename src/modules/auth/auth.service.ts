@@ -1,5 +1,7 @@
 import { pool } from "../../db";
-import bcrypt from './../../../node_modules/bcryptjs/index.d';
+import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
+import config from "../../config";
 
 interface signUpUser {
     name : string,
@@ -30,6 +32,41 @@ const signUpUserIntoDB = async ( payload : signUpUser) => {
           return result;  
 }
 
+const loginFromDB = async (payload :{email : string , password : string}) =>{
+
+    const {email, password} = payload;
+
+    const user = await pool.query(`
+        SELECT * FROM users 
+        WHERE email = $1
+        `, [email])
+
+       if(user.rows.length === 0){
+         throw new Error ("Invalid email or password");
+       } 
+
+
+       const matchPassword = await bcrypt.compare(password, user.rows[0].password);
+
+       if(!matchPassword){
+        throw new Error('Invalid email or password');
+       }
+
+       const jwtPayload = {
+        id : user.rows[0].id,
+        name : user.rows[0].name,
+        email : user.rows[0].email,
+        role : user.rows[0].role,
+       }
+
+       const accessToken = jwt.sign(jwtPayload, config.jwt_secret, {expiresIn : "1d"})
+
+       const {password: _, ...userWithoutPassword} = user.rows[0];
+
+       return {accessToken, userWithoutPassword};
+}
+
 export const authService = {
     signUpUserIntoDB,
+    loginFromDB
 }
