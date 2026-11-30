@@ -10,4 +10,7 @@ router.post('/', auth, authorizrdRole('organizer'), eventController.createEvent)
 router.get('/', eventController.getAllEvents);
 router.get('/:id', eventController.getSingleEvent)
 
+router.patch('/:id', auth, authorizrdRole('organizer'), eventController.updateEvent);
+
+
 export const eventRouter = router;

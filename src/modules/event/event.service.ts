@@ -1,3 +1,4 @@
+import { response } from "express";
 import { pool } from "../../db";
 import { CreateEventPayload } from "./event.interface";
 
@@ -65,9 +66,96 @@ const getSingleUserFromDB = async (id : number) => {
 }
 
 
+const updateEventIntoDB = async (id : number, organizerId : number, payload : Record<string, unknown>) => {
+
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+        const event = await client.query(`
+            SELECT * FROM events
+            WHERE id=$1 AND organizer_id=$2
+            FOR UPDATE`,
+            [id, organizerId]
+        );
+
+    if(event.rows.length === 0){
+        await client.query("ROLLBACK")
+        return null;
+    }  
+    const allowedFields = ['title', 'description', 'category', 'date', 'location', 'total_seats', 'price'] 
+    
+    const fields = Object.keys(payload).filter(field => 
+        allowedFields.includes(field)
+    )
+
+    if(fields.length === 0){
+        await client.query("ROLLBACK");
+        throw new Error ("No valid fields provided");
+    }
+
+    let availableSeats = event.rows[0].available_seats;
+
+    if(fields.includes("total_seats")){
+        const booked = await client.query(`
+            SELECT COALESCE(SUM(tickets_booked), 0) AS sold 
+            FROM bookings
+            WHERE event_id = $1 AND status = 'confirmed' `, 
+            
+        [id]
+        );
+
+        const sold = Number(booked.rows[0].sold);
+        const newTotalSeats = payload.total_seats as number;
+
+        if(!Number.isInteger(newTotalSeats) || newTotalSeats <= 0){
+            await client.query("ROLLBACK");
+            throw new Error ('Invalid total seates');
+        }
+
+        if(newTotalSeats < sold){
+            await client.query(`ROLLBACK`);
+            throw new Error (' total seats can not be less than booked seats');
+        }
+
+        availableSeats = newTotalSeats - sold;
+
+    }
+
+    const values = fields.map(field => payload[field]);
+    const setClauses = fields.map(
+        (field, index) => `${field} =$${index + 1}`
+    );
+
+    if(fields.includes("total_seats")){
+        values.push(availableSeats);
+        setClauses.push(`available_seats = $${values.length}`)
+    }
+    values.push(id);
+
+    const result = await client.query(`UPDATE events 
+        SET ${setClauses.join(", ")}, updated_at = NOW()
+        WHERE id = $${values.length} RETURNING *`,
+        values
+    )
+
+    await client.query("COMMIT");
+
+    return result.rows[0]
+    
+    } catch (error : any) {
+        throw error;
+    }
+    finally{
+        client.release();
+    }
+}
+
+
 export const eventService = {
     createEventIntoDB,
     getAllEventsFromDB,
     getSingleUserFromDB,
+    updateEventIntoDB,
 
 }
