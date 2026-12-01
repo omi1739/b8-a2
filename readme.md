@@ -7,11 +7,11 @@ The API is built with Express 5, TypeScript, PostgreSQL, JWT authentication, and
 ## Project Links
 
 - **Repository:** https://github.com/omi1739/b8-a2
-- **Live API:** `<ADD_YOUR_LIVE_DEPLOYMENT_URL>`
-- **Interview Video:** `<ADD_YOUR_VIDEO_LINK>`
+- **Live API:** 
+- **Interview Video:**
 - **Local API:** `http://localhost:8000`
 
-> Replace the two placeholders above before submitting.
+
 
 ## Features
 
