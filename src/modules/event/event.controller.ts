@@ -156,11 +156,67 @@ const updateEvent = async (req : Request, res : Response) =>{
     }
 }
 
+
+const deleteEvent = async (req: Request, res: Response) => {
+    try {
+
+
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0) {
+            
+            return res.status(400).json({
+                success: false,
+                message: "Invalid event id",
+            });
+        }
+
+        const result = await eventService.deleteEventFromDB( id ,  req.user!.id);
+
+        if (result.status === "not_found") {
+            return res.status(404).json({
+                success: false,
+                message: "Event not found",
+            });
+        }
+
+        if (result.status === "forbidden") {
+            return res.status(403).json({
+                success: false,
+                message: "You are not allowed to delete this event",
+            });
+        }
+
+        if (result.status === "has_bookings") {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot delete event with confirmed bookings",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Event deleted successfully",
+            data: result,
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+        });
+    }
+};
+
+
 export const eventController = {
     createEvent,
     getAllEvents,
     getSingleEvent,
 updateEvent,
+deleteEvent,
 
 
 }
