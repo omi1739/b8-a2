@@ -3,7 +3,7 @@ import { authService } from "./auth.service";
 import AppError from "../../error/error";
 
 
-// Signup
+
 const signup = async (
     req: Request,
     res: Response,
@@ -12,18 +12,12 @@ const signup = async (
     try {
         const { name, email, password } = req.body ?? {};
 
-        if (typeof name !== "string" || !name.trim() ||
-            typeof email !== "string" || !email.trim() ||
-            typeof password !== "string" || !password) {
-            throw new AppError(
-                400,
-                "Name, email and password are required"
-            );
+         if (!name || !email || !password) {
+
+            throw new AppError(400, "Name, email and password are required");
+
         }
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            throw new AppError(400, "Invalid email address");
-        }
 
         const result = await authService.signUpUserIntoDB(req.body);
 
@@ -38,22 +32,16 @@ const signup = async (
     }
 };
 
-// Login
-const login = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-) => {
+
+const login = async ( req: Request, res: Response, next: NextFunction) => {
     try {
         const { email, password } = req.body ?? {};
 
-        if (typeof email !== "string" || !email.trim() ||
-            typeof password !== "string" || !password) {
-            throw new AppError(
-                400,
-                "Email and password are required"
-            );
+        if (!email || !password) {
+           
+            throw new AppError(400, "Email and password are required");
         }
+
 
         const result = await authService.loginFromDB({ email, password });
 

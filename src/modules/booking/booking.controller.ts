@@ -2,6 +2,8 @@ import { NextFunction, Request, Response } from "express";
 import { bookingService } from "./booking.service";
 import AppError from "../../error/error";
 
+
+
 const bookEvent = async (req: Request, res: Response, next: NextFunction) => {
 
     try {
@@ -51,7 +53,11 @@ const bookEvent = async (req: Request, res: Response, next: NextFunction) => {
 }
 
 const getMyBookings = async (req: Request, res: Response, next: NextFunction) => {
+   
+   
     try {
+       
+       
         const result = await bookingService.getMyBookingsFromDB(
             req.user!.id
         );
@@ -61,13 +67,20 @@ const getMyBookings = async (req: Request, res: Response, next: NextFunction) =>
             message: "Bookings retrieved successfully",
             data: result,
         });
-    } catch (error) {
+
+    } 
+    
+    catch (error) {
         next(error);
     }
 };
 
 const cancelBooking = async (req: Request, res: Response, next: NextFunction) => {
+ 
+ 
     try {
+
+
         const bookingId = Number(req.params.id);
 
         if (!Number.isInteger(bookingId) || bookingId <= 0) {
@@ -79,19 +92,23 @@ const cancelBooking = async (req: Request, res: Response, next: NextFunction) =>
             req.user!.id
         );
 
+        
+
         if (result.status === "not_found") {
             throw new AppError(404, "Booking not found");
         }
 
+
         if (result.status === "forbidden") {
+            
             throw new AppError(403, "You are not allowed to cancel this booking");
         }
 
         if (result.status === "already_cancelled") {
-            throw new AppError(409, "Booking is already cancelled");
+            throw new AppError(409, "Booking is already cancelled" );
         }
 
-        if (result.status === "event_passed") {
+        if (result.status === "event_passed")  {
             throw new AppError(400, "Cannot cancel booking after the event has passed");
         }
 

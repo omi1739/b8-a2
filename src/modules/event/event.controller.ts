@@ -2,22 +2,19 @@ import { NextFunction, Request, Response } from "express";
 import { eventService } from "./event.service";
 import AppError from "../../error/error";
 
+
+
 const createEvent = async (req: Request, res: Response, next: NextFunction) => {
 
     try {
 
         const { title, description, category, date, location, total_seats, price } = req.body ?? {};
 
-        if (typeof title !== "string" || !title.trim() ||
-            typeof description !== "string" || !description.trim() ||
-            typeof category !== "string" || !category.trim() ||
-            typeof date !== "string" || !date.trim() ||
-            typeof location !== "string" || !location.trim() ||
+        if (!title || !description || !category || !date || !location ||
             total_seats === undefined || price === undefined) {
-            return res.status(400).json({
-                success: false,
-                message: 'All event fields are required',
-            })
+
+            throw new AppError(400, "All event fields are required");
+        
         }
 
         if (!Number.isInteger(total_seats) || total_seats <= 0 || typeof price != 'number'
@@ -77,6 +74,7 @@ const getAllEvents = async (req: Request, res: Response, next: NextFunction) => 
 const getSingleEvent = async (req: Request, res: Response, next: NextFunction) => {
 
     try {
+
         const id = Number(req.params.id);
 
         if (!Number.isInteger(id) || id <= 0) {
@@ -103,8 +101,10 @@ const getSingleEvent = async (req: Request, res: Response, next: NextFunction) =
 
 }
 
-const updateEvent = async (req: Request, res: Response, next : NextFunction) => {
+const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
+   
     try {
+        
         const id = Number(req.params.id);
 
         if (!Number.isInteger(id) || id <= 0) {
@@ -134,7 +134,7 @@ const updateEvent = async (req: Request, res: Response, next : NextFunction) => 
 }
 
 
-const deleteEvent = async (req: Request, res: Response, next : NextFunction) => {
+const deleteEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
 
         const id = Number(req.params.id);
