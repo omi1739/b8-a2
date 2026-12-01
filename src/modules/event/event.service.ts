@@ -1,6 +1,6 @@
-import { response } from "express";
 import { pool } from "../../db";
 import { CreateEventPayload } from "./event.interface";
+import AppError from "../../error/error";
 
 const createEventIntoDB = async (payload: CreateEventPayload, organizerID: number) => {
 
@@ -34,34 +34,22 @@ const getAllEventsFromDB = async (search?: string) => {
 }
 
 
-const getSingleUserFromDB = async (id: number) => {
+const getSingleEventFromDB = async (id: number) => {
 
     const result = await pool.query(`
         SELECT events.*,
-        users.id AS organizer_user_id,
-        users.name AS organizer_name,
-        users.email AS organizer_email
+        json_build_object(
+            'id', users.id,
+            'name', users.name,
+            'email', users.email
+        ) AS organizer
 
         FROM events 
         JOIN users ON events.organizer_id = users.id
-        WHERE events.id= $1
+        WHERE events.id = $1
         `, [id]);
 
-
-    if (result.rows.length === 0) {
-        return null;
-    }
-
-    const event = result.rows[0];
-
-    return {
-        ...event,
-        organizer: {
-            id: event.organizer_user_id,
-            name: event.organizer_name,
-            email: event.organizer_email,
-        }
-    }
+    return result.rows[0] ?? null;
 
 }
 
@@ -74,15 +62,19 @@ const updateEventIntoDB = async (id: number, organizerId: number, payload: Recor
         await client.query("BEGIN");
         const event = await client.query(`
             SELECT * FROM events
-            WHERE id=$1 AND organizer_id=$2
-            FOR UPDATE`,
-            [id, organizerId]
-        );
+            WHERE id = $1
+            FOR UPDATE`, [id]);
 
         if (event.rows.length === 0) {
-            await client.query("ROLLBACK")
-            return null;
+            await client.query("ROLLBACK");
+            return { status: "not_found" };
         }
+
+        if (event.rows[0].organizer_id !== organizerId) {
+            await client.query("ROLLBACK");
+            return { status: "forbidden" };
+        }
+
         const allowedFields = ['title', 'description', 'category', 'date', 'location', 'total_seats', 'price']
 
         const fields = Object.keys(payload).filter(field =>
@@ -90,8 +82,28 @@ const updateEventIntoDB = async (id: number, organizerId: number, payload: Recor
         )
 
         if (fields.length === 0) {
-            await client.query("ROLLBACK");
-            throw new Error("No valid fields provided");
+            throw new AppError(400, "No valid fields provided");
+        }
+
+        const textFields = ['title', 'description', 'category', 'location'];
+
+        for (const field of fields) {
+            const value = payload[field];
+
+            if (textFields.includes(field) &&
+                (typeof value !== "string" || !value.trim())) {
+                throw new AppError(400, `${field} cannot be empty`);
+            }
+
+            if (field === "date" &&
+                (typeof value !== "string" || Number.isNaN(Date.parse(value)))) {
+                throw new AppError(400, "Invalid event date");
+            }
+
+            if (field === "price" &&
+                (typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
+                throw new AppError(400, "Price must be 0 or greater");
+            }
         }
 
         let availableSeats = event.rows[0].available_seats;
@@ -100,22 +112,17 @@ const updateEventIntoDB = async (id: number, organizerId: number, payload: Recor
             const booked = await client.query(`
             SELECT COALESCE(SUM(tickets_booked), 0) AS sold 
             FROM bookings
-            WHERE event_id = $1 AND status = 'confirmed' `,
-
-                [id]
-            );
+            WHERE event_id = $1 AND status = 'confirmed' `, [id]);
 
             const sold = Number(booked.rows[0].sold);
             const newTotalSeats = payload.total_seats as number;
 
             if (!Number.isInteger(newTotalSeats) || newTotalSeats <= 0) {
-                await client.query("ROLLBACK");
-                throw new Error('Invalid total seates');
+                throw new AppError(400, "Invalid total seats");
             }
 
             if (newTotalSeats < sold) {
-                await client.query(`ROLLBACK`);
-                throw new Error(' total seats can not be less than booked seats');
+                throw new AppError(400, "Total seats cannot be less than booked seats");
             }
 
             availableSeats = newTotalSeats - sold;
@@ -124,7 +131,7 @@ const updateEventIntoDB = async (id: number, organizerId: number, payload: Recor
 
         const values = fields.map(field => payload[field]);
         const setClauses = fields.map(
-            (field, index) => `${field} =$${index + 1}`
+            (field, index) => `${field} = $${index + 1}`
         );
 
         if (fields.includes("total_seats")) {
@@ -143,10 +150,10 @@ const updateEventIntoDB = async (id: number, organizerId: number, payload: Recor
 
         return result.rows[0]
 
-    } catch (error: any) {
+    } catch (error) {
+        await client.query("ROLLBACK");
         throw error;
-    }
-    finally {
+    } finally {
         client.release();
     }
 }
@@ -162,66 +169,47 @@ const deleteEventFromDB = async (id: number, organizerId: number) => {
         const event = await client.query(`
             SELECT * FROM events 
             WHERE id = $1
-            FOR UPDATE`,
-            [id]
-        );
+            FOR UPDATE`, [id]);
 
         if (event.rows.length === 0) {
-
             await client.query("ROLLBACK");
-            return {
-                status: " Not found",
-
-            }
+            return { status: "not_found" };
         }
 
-
         if (event.rows[0].organizer_id !== organizerId) {
-            await client.query("ROLLBACK")
-
-            return { 
-                status: "Forbidden", 
-             }
+            await client.query("ROLLBACK");
+            return { status: "forbidden" };
         }
 
         const bookings = await client.query(`
             SELECT id FROM bookings
-            WHERE event_id = $1 AND status ='confirmed' `, [id]);
+            WHERE event_id = $1 AND status = 'confirmed' `, [id]);
 
-            if(bookings.rows.length > 0){
-                await client.query("ROLLBACK")
+        if (bookings.rows.length > 0) {
+            await client.query("ROLLBACK");
+            return { status: "has_bookings" };
+        }
 
-                return {
-                    status : "has_bookings",
-
-
-                }
-            }
-            await client.query(`DELETE FROM events 
+        await client.query(`DELETE FROM events
                 WHERE id = $1`, [id]);
 
-             await client.query("COMMIT");
-             
-             return {
-                status : "DELETED SUCCESSFULLY",
-             }
-    } catch (error : any) {
+        await client.query("COMMIT");
+
+        return { status: "deleted" };
+
+    } catch (error) {
+        await client.query("ROLLBACK");
         throw error;
-    }
-    finally {
+    } finally {
         client.release();
     }
 }
 
 
-
 export const eventService = {
     createEventIntoDB,
     getAllEventsFromDB,
-    getSingleUserFromDB,
+    getSingleEventFromDB,
     updateEventIntoDB,
     deleteEventFromDB,
-    
-
-
 }

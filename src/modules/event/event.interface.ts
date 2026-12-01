@@ -5,7 +5,7 @@ export interface CreateEventPayload  {
     category: string,
     date : string,
     location: string,
-    total_seats: string,
+    total_seats: number,
     price: number,
 }
 

@@ -19,8 +19,8 @@ export const initDB = async () => {
              role VARCHAR(25) NOT NULL DEFAULT 'attendee'
              CHECK (role IN('attendee','organizer')),
 
-             created_at TIMESTAMP DEFAULT NOW(),
-             updated_at TIMESTAMP DEFAULT NOW()
+             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
             `)
 
@@ -29,7 +29,7 @@ export const initDB = async () => {
                  id SERIAL PRIMARY KEY,
                  organizer_id INTEGER NOT NULL REFERENCES users(id),
                  title VARCHAR(255) NOT NULL,
-                 description TEXT,
+                 description TEXT NOT NULL,
                  category VARCHAR(100) NOT NULL,
 
                  date TIMESTAMPTZ NOT NULL,
@@ -48,7 +48,7 @@ export const initDB = async () => {
         await pool.query(`
             CREATE TABLE IF NOT EXISTS bookings (
                 id SERIAL PRIMARY KEY,
-                user_id INTEGER NOT NULL REFERENCES users(id),
+                attendee_id INTEGER NOT NULL REFERENCES users(id),
                 event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
                 tickets_booked INTEGER NOT NULL CHECK (tickets_booked > 0),
                 total_price NUMERIC(10, 2) NOT NULL CHECK (total_price >= 0),
@@ -63,7 +63,10 @@ export const initDB = async () => {
 
 
     } catch (error) {
-        console.log(error);
+        // console.log(error);
+        console.error('Database initialisation failed' , error);
+
+        throw error;
 
     }
 }

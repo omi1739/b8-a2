@@ -1,68 +1,74 @@
-import { Request, Response } from "express"
+import { Request, Response, NextFunction } from "express";
 import { authService } from "./auth.service";
+import AppError from "../../error/error";
 
-const signup = async (req : Request , res : Response) => {
+
+// Signup
+const signup = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
     try {
+        const { name, email, password } = req.body ?? {};
 
-        const {name, email, password, role } = req.body;
-        
-        
-
-        if(!name || !email || !password){
-            return res.status(400).json({
-                success : false,
-                message : "Name, Email and Password are require",
-            })
+        if (typeof name !== "string" || !name.trim() ||
+            typeof email !== "string" || !email.trim() ||
+            typeof password !== "string" || !password) {
+            throw new AppError(
+                400,
+                "Name, email and password are required"
+            );
         }
 
-        const result = await authService.signUpUserIntoDB(req.body)
-       return res.status(201).json({
-            success : true,
-            message : "User registered successfully",
-            data : result.rows[0],
-        })
-
-        
-    } catch (error : any) {
-        res.status(500).json({
-            success: false,
-            message: "Internal server error",
-            error: error,
-        })
-    }
-}
-
-const login = async (req : Request, res : Response) => {
-    try {
-
-        const {email , password} = req.body;
-
-        if(!email || !password){
-            return res.status(400).json({
-                success : false,
-                message : "Email and password are required",
-            })
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            throw new AppError(400, "Invalid email address");
         }
 
-        const result = await authService.loginFromDB(req.body);
+        const result = await authService.signUpUserIntoDB(req.body);
 
-        res.status(200).json({
-            success : true,
-            message : "Login Successfull",
-            data : result
-        })
-        
+        return res.status(201).json({
+            success: true,
+            message: "User registered successfully",
+            data: result.rows[0],
+        });
+
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: (error as any).message || "Internal server error",
-            error: error,
-        })
+        next(error);
     }
-}
+};
 
+// Login
+const login = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const { email, password } = req.body ?? {};
+
+        if (typeof email !== "string" || !email.trim() ||
+            typeof password !== "string" || !password) {
+            throw new AppError(
+                400,
+                "Email and password are required"
+            );
+        }
+
+        const result = await authService.loginFromDB({ email, password });
+
+        return res.status(200).json({
+            success: true,
+            message: "Login successful",
+            data: result,
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
 
 export const authController = {
     signup,
     login,
-}
+};
