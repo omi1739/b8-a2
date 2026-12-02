@@ -1,4 +1,5 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
+import './types/express';
 import { authRoute } from './modules/auth/auth.route';
 import { eventRouter } from './modules/event/event.route';
 import { bookingRouter } from './modules/booking/booking.route';

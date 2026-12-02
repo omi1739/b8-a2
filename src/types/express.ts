@@ -6,7 +6,7 @@ declare global {
             user?: {
                 id: number;
                 role: 'attendee' | 'organizer';
-            }
+            };
         }
     }
 }
