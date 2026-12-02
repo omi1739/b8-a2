@@ -7,8 +7,6 @@ The API is built with Express 5, TypeScript, PostgreSQL, JWT authentication, and
 ## Project Links
 
 - **Repository:** https://github.com/omi1739/b8-a2
-- **Live API:** 
-- **Interview Video:**
 - **Local API:** `http://localhost:8000`
 
 
@@ -771,32 +769,6 @@ Errors:
 
 ---
 
-## Deployment
-
-### Render
-
-Create a Node Web Service and set:
-
-```text
-Build Command: npm install && npm run build
-Start Command: npm start
-```
-
-Environment variables:
-
-```env
-DATABASE_URL=postgresql://...
-JWT_SECRET=your_secret
-JWT_EXPIRES_IN=7d
-```
-
-Render provides `PORT` automatically. Do not commit the `.env` file.
-
-The server creates the required tables automatically when it starts.
-
-### Health Check
-
-Use `GET /` as the health check endpoint.
 
 ## Security Notes
 
@@ -814,6 +786,3 @@ Use `GET /` as the health check endpoint.
 
 - GitHub: https://github.com/omi1739
 
-## License
-
-This project was developed as part of an academic backend development assignment.

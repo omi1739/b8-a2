@@ -1,12 +1,13 @@
-
-
 import { Pool } from 'pg'
 import config from '../config';
+
 export const pool = new Pool({
-    connectionString: config.connection_string
+    connectionString: config.connection_string,
+    max: 5,
+    idleTimeoutMillis: 30_000,
 })
 
-export const initDB = async () => {
+const createTables = async () => {
     try {
 
         await pool.query(`
@@ -70,3 +71,20 @@ export const initDB = async () => {
 
     }
 }
+
+let initPromise: Promise<void> | null = null;
+
+
+export const initDB = () => {
+    if (!initPromise) {
+        initPromise = createTables().catch((error) => {
+         
+            initPromise = null;
+            throw error;
+        });
+    }
+
+    return initPromise;
+}
+
+export const ensureDB = initDB;
